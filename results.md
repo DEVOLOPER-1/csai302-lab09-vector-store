@@ -78,16 +78,16 @@ they were.
 Per-node HNSW instead of exact local search, 60 queries, `k=10`, recall measured against
 the store's exact `search`:
 
-| index | ef | recall@10 | distances per query | fewer than exact |
-|---|---|---|---|---|
-| exact | - | 1.000 | 6000 | 1.00x |
-| HNSW | 10 | 0.925 | 532 | 11.28x |
-| HNSW | 80 | 1.000 | 1381 | 4.34x |
+| index | recall@10 | distances per query | fewer than exact |
+|---|---|---|---|
+| exact | 1.000 | 6000 | 1.00x |
+| HNSW ef=10 | 0.925 | 532 | 11.28x |
+| HNSW ef=80 | 1.000 | 1381 | 4.34x |
 
 Each node searches its own graph and returns 10 candidates, so the merge step sees at most
 50 ids. Exact search compares the query with every live copy, which is 6000 comparisons
 here. HNSW at `ef=10` touches about 9 percent as many vectors and loses 7.5 percent of the
-true neighbours; at `ef=80` it recovers all of them for four times the work of `ef=10`.
+true neighbours; at `ef=80` it recovers all of them for 2.6 times the work of `ef=10`.
 Counting distance computations rather than seconds keeps the comparison meaningful, since
 the HNSW code does its arithmetic in Python loops and NumPy does the exact search in one
 matrix product.
@@ -138,16 +138,13 @@ language of the inequality `R` is really the number of live replicas, not a para
 ## Evidence from the test runs
 
 ```
-$ python test_student.py
-Ran 17 tests in 0.044s
-OK
-
-$ python test_extra.py
-Ran 6 tests in 0.022s
-OK
-
-$ python experiment.py        # about 4.5 s, output saved in experiment_output.txt
+$ python test_student.py      # 17 tests, OK
+$ python test_extra.py        # 6 tests, OK
+$ python experiment.py        # about 4.6 s, output saved in experiment_output.txt
 ```
+
+The timings differ by a few milliseconds between runs; the pass counts and the experiment
+output do not.
 
 `test_extra.py` adds the public contract's missing cases: two failures in a row, a read with
 two replicas of one document down, capacity counting replaced documents instead of writes,

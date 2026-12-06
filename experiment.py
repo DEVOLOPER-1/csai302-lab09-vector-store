@@ -15,29 +15,31 @@ from vector_search import HNSWIndex, make_dataset
 DOCS = 2000
 DIM = 32
 NODES4 = ["n1", "n2", "n3", "n4"]
+NODES5 = ["n1", "n2", "n3", "n4", "n5"]
+DATA = make_dataset(DOCS, DIM, clusters=20, seed=1)
 
 
-def build_store(vnodes: int, nodes=NODES4) -> tuple[ShardedVectorStore, np.ndarray]:
-    data = make_dataset(DOCS, DIM, clusters=20, seed=1)
+def build_store(vnodes: int, nodes=NODES4) -> ShardedVectorStore:
     store = ShardedVectorStore(nodes, DIM, replication=3, write_quorum=2, vnodes=vnodes)
-    for i, vector in enumerate(data):
+    for i, vector in enumerate(DATA):
         store.upsert(f"doc{i:04d}", vector)
-    return store, data
+    return store
 
 
 def moved_copies() -> None:
     print("1. Adding a fifth node to four nodes: which copies have to move?")
     print(f"   {DOCS} documents, dim {DIM}, replication 3, {len(NODES4)} nodes before the add")
     print()
-    print(f"   {'vnodes':>6}  {'copies on n5':>12}  {'fraction':>8}  {'ideal 1/(N+1)':>13}  {'docs that changed':>17}")
+    print(f"   {'vnodes':>6}  {'copies on n5':>12}  {'fraction':>8}  "
+          f"{'ideal 1/(N+1)':>13}  {'docs changed':>12}")
     for vnodes in (1, 16, 128):
-        store, _ = build_store(vnodes)
+        store = build_store(vnodes)
         before = {doc_id: tuple(store.placement(doc_id)) for doc_id in store.written}
         total = sum(len(docs) for docs in store.copies().values())
         on_new = store.add_node("n5")
         changed = sum(1 for doc_id in before if tuple(store.placement(doc_id)) != before[doc_id])
         print(f"   {vnodes:>6}  {on_new:>12}  {on_new / total:>8.3f}  {1 / 5:>13.3f}  "
-              f"{changed / len(before):>17.3f}")
+              f"{changed / len(before):>12.3f}")
     print()
     print("   The ideal is the new node's fair share of the ring, 1/(N+1) = 0.20. A copy written")
     print("   to n5 also means one old copy is dropped, so more documents change owner list")
@@ -49,7 +51,7 @@ def balance() -> None:
     print("2. Per-node document counts before the add (balance)")
     print(f"   {'vnodes':>6}  {'n1':>6}  {'n2':>6}  {'n3':>6}  {'n4':>6}  {'max/mean':>8}")
     for vnodes in (1, 16, 128):
-        store, _ = build_store(vnodes)
+        store = build_store(vnodes)
         counts = [len(docs) for docs in store.copies().values()]
         print(f"   {vnodes:>6}  " + "  ".join(f"{c:>6}" for c in counts)
               + f"  {max(counts) / (sum(counts) / len(counts)):>8.3f}")
@@ -61,8 +63,8 @@ def balance() -> None:
 
 def ann_search() -> None:
     print("3. Per-node HNSW instead of exact local search")
-    store, data = build_store(vnodes=64)
-    vectors = {f"doc{i:04d}": vector for i, vector in enumerate(data)}
+    store = build_store(vnodes=64)
+    vectors = {f"doc{i:04d}": vector for i, vector in enumerate(DATA)}
     queries = make_dataset(60, DIM, clusters=20, seed=5)
 
     truth, exact_distances = [], 0
@@ -76,28 +78,28 @@ def ann_search() -> None:
         ids = sorted(doc_ids)
         index = HNSWIndex(DIM, M=12, ef_construction=80, seed=0).build(
             np.stack([vectors[doc_id] for doc_id in ids]))
-        index.distance_count = 0            # building is not part of query cost
         indexes[name] = (ids, index)
 
-    print(f"   {'ef':>4}  {'recall@10':>9}  {'distances/query':>15}  {'vs exact':>9}")
-    print(f"   {'-':>4}  {1.0:>9.3f}  {exact_distances / len(queries):>15.0f}  {1.0:>9.2f}x")
+    print(f"   {'index':<12}  {'recall@10':>9}  {'distances/query':>15}  {'vs exact':>8}")
+    print(f"   {'exact':<12}  {1.0:>9.3f}  {exact_distances / len(queries):>15.0f}  {1.0:>7.2f}x")
     for ef in (10, 80):
-        recalls, total = [], 0
+        recalls, distances = [], 0
         for query in queries:
             unit = query / np.linalg.norm(query)
             found = {}
             for ids, index in indexes.values():
+                index.distance_count = 0
                 for local in index.search(query, 10, ef):
                     doc_id = ids[local]
-                    found[doc_id] = max(found.get(doc_id, -2.0), float(vectors[doc_id] @ unit))
+                    score = float(vectors[doc_id] @ unit)
+                    if doc_id not in found or score > found[doc_id]:
+                        found[doc_id] = score
+                distances += index.distance_count
             merged = sorted(found.items(), key=lambda pair: (-pair[1], pair[0]))[:10]
             found_ids = {doc_id for doc_id, _ in merged}
             recalls.append(len(found_ids & set(truth[len(recalls)])) / 10)
-        for _, index in indexes.values():
-            total += index.distance_count
-            index.distance_count = 0
-        print(f"   {ef:>4}  {np.mean(recalls):>9.3f}  {total / len(queries):>15.0f}  "
-              f"{exact_distances / total:>9.2f}x")
+        print(f"   {'HNSW ef=' + str(ef):<12}  {np.mean(recalls):>9.3f}  "
+              f"{distances / len(queries):>15.0f}  {exact_distances / distances:>7.2f}x")
     print()
     print("   Exact search compares the query with every live copy, about 6000 of them.")
     print("   HNSW visits a small part of the graph, so it is cheaper and misses a few answers.")
@@ -109,11 +111,11 @@ def case_placements() -> None:
     print("4. The six required cases")
     print()
     print("   Case 1: five documents on five nodes, then add n6")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=3, vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=3, vnodes=16)
     for i in range(5):
         store.upsert(f"d{i}", np.array([1.0, i + 1.0, 0.5, 0.0]))
     before = {doc_id: store.placement(doc_id) for doc_id in store.written}
-    print("     before:", {doc_id: before[doc_id] for doc_id in sorted(before)})
+    print("     before:", dict(sorted(before.items())))
     moved = store.add_node("n6")
     after = {doc_id: store.placement(doc_id) for doc_id in sorted(before)}
     print("     after: ", after)
@@ -124,11 +126,11 @@ def case_placements() -> None:
 
 def case_search_down() -> None:
     print("   Case 2: search with a node down, then with every replica of one document down")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=3, vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=3, vnodes=16)
     for i in range(6):
         store.upsert(f"d{i}", np.array([1.0, float(i), 1.0, 0.0]), f"text {i}")
     query = np.array([1.0, 0.0, 1.0, 0.0])
-    spare = next(name for name in "n1 n2 n3 n4 n5".split() if name not in store.placement("d0"))
+    spare = next(name for name in NODES5 if name not in store.placement("d0"))
     store.fail(spare)
     answer = store.search(query, 3)
     print(f"     {spare} down: complete={answer['complete']} nodes={answer['nodes_asked']} "
@@ -147,7 +149,7 @@ def case_search_down() -> None:
 
 def case_repair() -> None:
     print("   Case 3: write while one replica is down, then recover")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=3, vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=3, vnodes=16)
     store.upsert("d", np.array([1.0, 0.0, 0.0, 0.0]), "v1")
     down = store.placement("d")[0]
     store.fail(down)
@@ -163,8 +165,7 @@ def case_repair() -> None:
 
 def case_unavailable() -> None:
     print("   Case 4: a write that cannot reach the quorum")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=3, write_quorum=2,
-                               vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=3, write_quorum=2, vnodes=16)
     placement = store.placement("d")
     store.fail(placement[0])
     store.fail(placement[1])
@@ -174,14 +175,14 @@ def case_unavailable() -> None:
         print(f"     2 of 3 replicas down -> Unavailable: {error}")
     print(f"     stored copies: {store.copies()}")
     store.recover(placement[0])
-    print(f"     after one recover, get('d') -> {store.get('d')!r}")
+    print(f"     after recovering one replica, get('d') -> {store.get('d')!r}")
+    print("     (the rejected write left nothing behind, so there is no copy to read)")
     print()
 
 
 def case_capacity() -> None:
     print("   Case 5: a batch that aborts because a node is full (capacity 3)")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=2, write_quorum=1,
-                               capacity=3, vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=2, write_quorum=1, capacity=3, vnodes=16)
     batch = [(f"d{i}", np.array([1.0, float(i), 0.0, 1.0]), "") for i in range(12)]
     try:
         store.upsert_many(batch)
@@ -194,8 +195,7 @@ def case_capacity() -> None:
 
 def case_stale_read() -> None:
     print("   Case 6: write quorum 1, replication 3, and a stale but 'complete' search")
-    store = ShardedVectorStore(["n1", "n2", "n3", "n4", "n5"], 4, replication=3,
-                               write_quorum=1, vnodes=16)
+    store = ShardedVectorStore(NODES5, 4, replication=3, write_quorum=1, vnodes=16)
     old = np.array([1.0, 0.0, 0.0, 0.0])
     new = -old
     store.upsert("d", old, "v1")
@@ -224,7 +224,7 @@ def case_stale_read() -> None:
 
 
 def main() -> None:
-    print(__doc__.strip().splitlines()[0])
+    print("Practice 9 measurements")
     print()
     moved_copies()
     balance()

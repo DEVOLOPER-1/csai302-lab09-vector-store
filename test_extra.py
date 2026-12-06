@@ -69,7 +69,8 @@ class CapacityCountsDocuments(unittest.TestCase):
         self.assertEqual(store.get("d0"), "text 4")
         self.assertEqual(sum(len(docs) for docs in store.copies().values()), 1)
 
-        twin = next(f"x{i}" for i in range(100) if store.placement(f"x{i}") == store.placement("d0"))
+        twin = next(f"x{i}" for i in range(100)
+                    if store.placement(f"x{i}") == store.placement("d0"))
         with self.assertRaises(TransactionAborted):   # the node already holds its one document
             store.upsert(twin, vector(9))
         self.assertEqual(sum(len(docs) for docs in store.copies().values()), 1)

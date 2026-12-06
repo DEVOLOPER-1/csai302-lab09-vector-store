@@ -1,9 +1,9 @@
 """Practice 9: a sharded, replicated vector store.
 
 Everything runs in one Python process. A node is a dictionary of documents plus an
-up/down flag. A consistent-hash ring decides where each document belongs, writes go
-to a quorum of the live replicas, and batches use a two-phase commit so that a full
-node can stop the whole batch before anything is stored.
+up/down flag. A consistent-hash ring decides where each document belongs, writes go to
+a quorum of the live replicas, and batches use a two-phase commit so that a full node
+can stop the whole batch before anything is stored.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ class TransactionAborted(Exception):
     """A batch was rejected; no node kept any part of it."""
 
 
-# One stored document: the version orders copies, the vector is unit length.
+# version orders the copies of one document; vector has length 1, text is what get returns
 Entry = namedtuple("Entry", "version vector text")
 
 
@@ -33,8 +33,6 @@ def stable_hash(text: str) -> int:
 
 
 class _Node:
-    """One machine: its name, whether it is up, and the documents it stores."""
-
     def __init__(self, name: str) -> None:
         self.name = name
         self.up = True
@@ -47,9 +45,8 @@ class ShardedVectorStore:
     def __init__(self, nodes, dim: int, *, replication: int = 3, write_quorum: int = 2,
                  vnodes: int = 64, capacity: int | None = None):
         names = list(nodes)
-        if not names or len(names) != len(set(names)):
-            raise ValueError("node names must be distinct and non-empty")
-        if any(not isinstance(name, str) or not name for name in names):
+        if (not names or len(names) != len(set(names))
+                or any(not isinstance(name, str) or not name for name in names)):
             raise ValueError("node names must be distinct and non-empty")
         if type(dim) is not int or dim <= 0:
             raise ValueError("dim must be a positive integer")
@@ -67,22 +64,18 @@ class ShardedVectorStore:
         self.vnodes = vnodes
 
         self.nodes = {name: _Node(name) for name in names}
-        self.points: list[int] = []          # sorted ring positions
-        self.owner: dict[int, str] = {}      # ring position -> node name
+        self.points: list[int] = []
+        self.owner: dict[int, str] = {}
         for name in names:
             self._ring_add(name)
 
-        self.written: set[str] = set()       # every id that was ever written
-        self.clock = 0                       # source of version numbers
+        self.written: set[str] = set()
+        self.clock = 0
 
     # ------------------------------------------------------------- the ring
     def _ring_add(self, name: str) -> None:
         for i in range(self.vnodes):
             point = stable_hash(f"{name}#{i}")
-            salt = 0
-            while point in self.owner:       # a 64-bit collision; rehash with a salt
-                salt += 1
-                point = stable_hash(f"{name}#{i}#{salt}")
             self.owner[point] = name
             bisect.insort(self.points, point)
 
@@ -103,10 +96,6 @@ class ShardedVectorStore:
         return chosen
 
     # ----------------------------------------------------------- validation
-    def _check_id(self, doc_id) -> None:
-        if not isinstance(doc_id, str) or not doc_id:
-            raise ValueError("document id must be a non-empty string")
-
     def _unit_vector(self, vector) -> np.ndarray:
         """Check a vector and return it scaled to length 1."""
         array = np.asarray(vector, dtype=np.float64)
@@ -128,16 +117,15 @@ class ShardedVectorStore:
         plan = self._validate_batch(items)
         if not plan:
             return {}
-        targets = self._phase_one(plan)      # vote: quorum and capacity
-        return self._phase_two(plan, targets)  # apply, all or nothing
+        targets = self._phase_one(plan)        # the vote: quorum, then capacity
+        return self._phase_two(plan, targets)  # the decision: apply, all or nothing
 
     def _validate_batch(self, items) -> list[tuple[str, np.ndarray, str]]:
-        plan: list[tuple[str, np.ndarray, str]] = []
+        plan = []
         seen: set[str] = set()
-        for item in items:
-            doc_id, vector = item[0], item[1]
-            text = item[2] if len(item) > 2 else ""
-            self._check_id(doc_id)
+        for doc_id, vector, text in items:
+            if not isinstance(doc_id, str) or not doc_id:
+                raise ValueError("document id must be a non-empty string")
             if doc_id in seen:
                 raise ValueError(f"duplicate document id in one batch: {doc_id!r}")
             seen.add(doc_id)
@@ -146,12 +134,12 @@ class ShardedVectorStore:
 
     def _phase_one(self, plan) -> dict[str, list[str]]:
         """Every node votes. Any NO stops the batch before a single write."""
-        targets: dict[str, list[str]] = {}
+        targets = {}
         for doc_id, _, _ in plan:
             live = [name for name in self.placement(doc_id) if self.nodes[name].up]
             if len(live) < self.write_quorum:
-                raise Unavailable(f"only {len(live)} live replicas for {doc_id!r}, "
-                                  f"write quorum is {self.write_quorum}")
+                raise Unavailable(f"need {self.write_quorum} live replicas for {doc_id!r}, "
+                                  f"found {len(live)}")
             targets[doc_id] = live
 
         if self.capacity is not None:
@@ -167,8 +155,7 @@ class ShardedVectorStore:
         return targets
 
     def _phase_two(self, plan, targets) -> dict[str, list[str]]:
-        """The decision was COMMIT: every involved node applies its share."""
-        written: dict[str, list[str]] = {}
+        written = {}
         for doc_id, vector, text in plan:
             self.clock += 1
             entry = Entry(self.clock, vector, text)
@@ -179,27 +166,24 @@ class ShardedVectorStore:
         return written
 
     # -------------------------------------------------------------- reads
-    def get(self, doc_id: str):
-        """The newest text on a live node, or None if the id was never written."""
+    def _newest_copy(self, doc_id: str, nodes) -> Entry | None:
+        """The newest stored copy of a document among `nodes`, or None."""
         newest = None
-        for node in self.nodes.values():
-            if not node.up:
-                continue
+        for node in nodes:
             entry = node.docs.get(doc_id)
             if entry is not None and (newest is None or entry.version > newest.version):
                 newest = entry
+        return newest
+
+    def get(self, doc_id: str):
+        """The newest text on a live node, or None if the id was never written."""
+        live = [node for node in self.nodes.values() if node.up]
+        newest = self._newest_copy(doc_id, live)
         if newest is not None:
             return newest.text
         if any(doc_id in node.docs for node in self.nodes.values()):
             raise Unavailable(f"every copy of {doc_id!r} is on a down node")
         return None
-
-    def ask_node(self, node: _Node, query: np.ndarray, k: int):
-        """One replica's local answer: its top k (id, score) pairs, best first."""
-        ids = list(node.docs)
-        matrix = np.stack([node.docs[doc_id].vector for doc_id in ids])
-        scores = matrix @ query
-        return sorted(zip(ids, scores.tolist()), key=lambda pair: (-pair[1], pair[0]))[:k]
 
     def search(self, query, k: int) -> dict:
         if type(k) is not int or k <= 0:
@@ -207,13 +191,16 @@ class ShardedVectorStore:
         q = self._unit_vector(query)
         live = [node for node in self.nodes.values() if node.up]
 
-        newest: dict[str, tuple[int, float]] = {}   # id -> (version, score)
+        newest: dict[str, tuple[int, float]] = {}
         distances = 0
         for node in live:
             if not node.docs:
                 continue
-            local = self.ask_node(node, q, k)
-            distances += len(node.docs)
+            ids = list(node.docs)
+            matrix = np.stack([node.docs[doc_id].vector for doc_id in ids])
+            scores = (matrix @ q).tolist()
+            distances += len(ids)          # every copy on this node is compared once
+            local = sorted(zip(ids, scores), key=lambda pair: (-pair[1], pair[0]))[:k]
             for doc_id, score in local:
                 version = node.docs[doc_id].version
                 if doc_id not in newest or version > newest[doc_id][0]:
@@ -237,7 +224,7 @@ class ShardedVectorStore:
     def recover(self, name: str) -> int:
         node = self.nodes[name]              # KeyError for an unknown name
         node.up = True
-        repaired = self._repair(doc for doc in self.written if name in self.placement(doc))
+        repaired = self._repair(doc_id for doc_id in self.written if name in self.placement(doc_id))
         for doc_id in list(node.docs):       # the ring may have moved documents away
             if name not in self.placement(doc_id):
                 del node.docs[doc_id]
@@ -248,10 +235,9 @@ class ShardedVectorStore:
         repaired = 0
         for doc_id in doc_ids:
             live = [self.nodes[name] for name in self.placement(doc_id) if self.nodes[name].up]
-            copies = [node.docs[doc_id] for node in live if doc_id in node.docs]
-            if not copies:
+            newest = self._newest_copy(doc_id, live)
+            if newest is None:
                 continue
-            newest = max(copies, key=lambda entry: entry.version)
             for node in live:
                 held = node.docs.get(doc_id)
                 if held is None or held.version < newest.version:
@@ -290,15 +276,10 @@ class ShardedVectorStore:
     def _rebalance(self) -> int:
         """Give every live node exactly the documents its placement assigns to it."""
         written = 0
+        live = [node for node in self.nodes.values() if node.up]
         for doc_id in self.written:
             placement = self.placement(doc_id)
-            newest = None
-            for node in self.nodes.values():        # newest copy held by any live node
-                if not node.up:
-                    continue
-                entry = node.docs.get(doc_id)
-                if entry is not None and (newest is None or entry.version > newest.version):
-                    newest = entry
+            newest = self._newest_copy(doc_id, live)
             if newest is None:
                 continue
             for name in placement:
@@ -309,8 +290,9 @@ class ShardedVectorStore:
                 if held is None or held.version < newest.version:
                     node.docs[doc_id] = newest
                     written += 1
-            for node in self.nodes.values():        # drop copies that are no longer owned
-                if node.up and node.name not in placement and doc_id in node.docs:
+        for node in live:                        # drop copies the ring no longer gives it
+            for doc_id in list(node.docs):
+                if node.name not in self.placement(doc_id):
                     del node.docs[doc_id]
         return written
 

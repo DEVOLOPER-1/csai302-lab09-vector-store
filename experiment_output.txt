@@ -1,12 +1,12 @@
-Measurements and the required worked cases for Practice 9.
+Practice 9 measurements
 
 1. Adding a fifth node to four nodes: which copies have to move?
    2000 documents, dim 32, replication 3, 4 nodes before the add
 
-   vnodes  copies on n5  fraction  ideal 1/(N+1)  docs that changed
-        1           219     0.036          0.200              0.110
-       16          1237     0.206          0.200              0.619
-      128          1204     0.201          0.200              0.602
+   vnodes  copies on n5  fraction  ideal 1/(N+1)  docs changed
+        1           219     0.036          0.200         0.110
+       16          1237     0.206          0.200         0.619
+      128          1204     0.201          0.200         0.602
 
    The ideal is the new node's fair share of the ring, 1/(N+1) = 0.20. A copy written
    to n5 also means one old copy is dropped, so more documents change owner list
@@ -22,10 +22,10 @@ Measurements and the required worked cases for Practice 9.
    than its share. With 128 points per node the arcs even out.
 
 3. Per-node HNSW instead of exact local search
-     ef  recall@10  distances/query   vs exact
-      -      1.000             6000       1.00x
-     10      0.925              532      11.28x
-     80      1.000             1381       4.34x
+   index         recall@10  distances/query  vs exact
+   exact             1.000             6000     1.00x
+   HNSW ef=10        0.925              532    11.28x
+   HNSW ef=80        1.000             1381     4.34x
 
    Exact search compares the query with every live copy, about 6000 of them.
    HNSW visits a small part of the graph, so it is cheaper and misses a few answers.
@@ -49,9 +49,10 @@ Measurements and the required worked cases for Practice 9.
      the other two replicas down: get -> 'v2' (from the repaired copy)
 
    Case 4: a write that cannot reach the quorum
-     2 of 3 replicas down -> Unavailable: only 1 live replicas for 'd', write quorum is 2
+     2 of 3 replicas down -> Unavailable: need 2 live replicas for 'd', found 1
      stored copies: {'n1': [], 'n2': [], 'n3': [], 'n4': [], 'n5': []}
-     after one recover, get('d') -> None
+     after recovering one replica, get('d') -> None
+     (the rejected write left nothing behind, so there is no copy to read)
 
    Case 5: a batch that aborts because a node is full (capacity 3)
      batch of 12 -> TransactionAborted: n5 would hold 5 documents, capacity is 3
