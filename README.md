@@ -1,32 +1,48 @@
-# Practice 9: a sharded, replicated vector store
+# Lab 9: semantic search and retrieval-augmented answering
 
-Course: CSAI302, Lab 9 home practice. The task is to build an in-memory model of a search
-service that keeps document embeddings on several machines, with consistent-hash placement,
-replicas, a write quorum, scatter-gather k-NN search, repair after a failure, and two-phase
-commit for batches.
+A command-line search engine over the Markdown guides of Labs 02 to 08. It splits the
+guides into chunks, embeds them, answers a question from the closest chunks with a citation
+on every sentence, and says `INSUFFICIENT_EVIDENCE` when the corpus does not support the
+question. Retrieval can use an exact cosine scan or an HNSW graph written from scratch.
 
-## Files
+Everything runs offline: the embedder is hashed TF-IDF, the answer generator is extractive,
+and the dependencies are NumPy and the standard library. There is no vector database, no
+LLM framework, and no network call.
 
-| File | What it is |
+## Layout
+
+| Path | Content |
 |---|---|
-| `student.py` | The store. One `ShardedVectorStore` class, the two exceptions, and a node/entry record. |
-| `test_extra.py` | Six tests I wrote, including two failures in a row and cases the public tests skip. |
-| `experiment.py` | Prints the measurements plus the six worked cases from the task. |
-| `experiment_output.txt` | Saved output of `python experiment.py`. |
-| `results.md` | Report: the six cases, the experiment tables, CAP analysis, invariants, simplifications. |
-| `test_student.py` | Public contract, copied unchanged from the course repo. |
-| `vector_search.py` | Course module with the HNSW index the experiment uses, copied unchanged. |
+| `main.py` | Command line: one question (`-q`), or an interactive loop |
+| `benchmark.py` | Exact k-NN against HNSW on synthetic vectors, writes `results/benchmark.json` |
+| `evaluate.py` | The five evaluation cases plus two ablations, writes `results/rag_eval.json` |
+| `questions.json` | The five questions with expected sources, keywords and expected decisions |
+| `src/chunking.py` | Heading-aware sections, then overlapping word windows |
+| `src/embed.py` | Hashed TF-IDF embeddings, L2 normalised |
+| `src/index.py` | Exact k-NN and a HNSW index with a distance counter |
+| `src/rag.py` | Retrieval, evidence gates, prompt, extractive answer, citation check |
+| `tests/test_pipeline.py` | 11 offline tests |
+| `data/labs/` | The course guides, copied from the course repository |
+| `REPORT.md` | Measurements, the two ablations and their interpretation |
 
 ## Running it
 
-Python 3.9 or newer and NumPy. From this folder:
-
 ```bash
-python test_student.py    # 17 public tests
-python test_extra.py      # 6 tests of mine
-python experiment.py      # about 5 seconds, prints every number in results.md
+python3 -m pip install numpy pytest
+python3 main.py -q "How many pages does the AVG(gpa) query read in the row store?"
+python3 main.py                     # interactive
+python3 benchmark.py                # about 20 s
+python3 evaluate.py
+python3 -m pytest tests -q
 ```
 
-`test_student.py` and `vector_search.py` are verbatim copies from `labs/lab09` of the course
-repository, included so that all three commands run from one folder. I did not edit either
-file.
+`--diagnostic` also prints the exact prompt a generative model would receive.
+
+## What the measurements say
+
+On 2,000 synthetic 64-dimensional vectors and 20 queries, HNSW at `ef=10` reaches
+recall@10 = 0.680 using 372 similarity computations per query instead of 2,000, and
+`ef=50` reaches 0.975 using 1,012. On the course questions, an extractive generator that
+can only quote sentences matches the expected outcome on 2 of 5 cases; retrieval and the
+gates behave as intended on the abstention cases. `REPORT.md` gives both tables, the
+ablations, and the reason behind each miss.

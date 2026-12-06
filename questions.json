@@ -1,0 +1,37 @@
+[
+  {
+    "id": "q1_factual",
+    "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+    "expected_sources": ["lab02"],
+    "expected_keywords": ["1370", "196"],
+    "expect": "answer"
+  },
+  {
+    "id": "q2_paraphrased",
+    "question": "Why does aggregating one column read far fewer pages than scanning whole rows?",
+    "expected_sources": ["lab02"],
+    "expected_keywords": ["column"],
+    "expect": "answer"
+  },
+  {
+    "id": "q3_multi_passage",
+    "question": "What does the disaster recovery plan target, and which setting protects against torn pages?",
+    "expected_sources": ["lab08"],
+    "expected_keywords": ["rpo", "full_page_writes"],
+    "expect": "answer"
+  },
+  {
+    "id": "q4_unrelated",
+    "question": "What are the ingredients of a classic French omelette?",
+    "expected_sources": [],
+    "expected_keywords": [],
+    "expect": "abstain"
+  },
+  {
+    "id": "q5_false_premise",
+    "question": "Which PostgreSQL option enables the undo pass during crash recovery?",
+    "expected_sources": ["lab08"],
+    "expected_keywords": [],
+    "expect": "rebut"
+  }
+]

@@ -1,0 +1,147 @@
+{
+  "cases": [
+    {
+      "id": "q1_factual",
+      "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab02/README.md",
+      "top_score": 0.432,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
+      "correct": false
+    },
+    {
+      "id": "q2_paraphrased",
+      "question": "Why does aggregating one column read far fewer pages than scanning whole rows?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab05/practice/STUDENT_TASK.md",
+      "top_score": 0.266,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [
+        "column"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] Why does `Limit` read only 3 rows from the scan, while `Filter` may read many rows for one `next()`? [lab05_practice_student_task_c008] Do not modify `test_student.py`. [lab07_practice_student_task_c008]",
+      "correct": true
+    },
+    {
+      "id": "q3_multi_passage",
+      "question": "What does the disaster recovery plan target, and which setting protects against torn pages?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab04/README.md",
+      "top_score": 0.251,
+      "expected_sources_retrieved": [
+        "lab08"
+      ],
+      "keywords_present": [],
+      "answer": "It does not need threads, locks, SQL, media recovery, torn-page protection, or files. [lab08_practice_student_task_c012] It does not by itself move the redo start, which is the oldest `rec_lsn` of a page that is still dirty. [lab08_readme_c017] `truncation_point()` reports the oldest LSN that recovery might still need: the minimum of the checkpoint, the DPT `rec_lsn` values, and the `BEGIN` of the oldest [lab08_readme_c017]",
+      "correct": false
+    },
+    {
+      "id": "q4_unrelated",
+      "question": "What are the ingredients of a classic French omelette?",
+      "expect": "abstain",
+      "decision": "abstained",
+      "k": 5,
+      "top_source": "lab08/README.md",
+      "top_score": 0.246,
+      "expected_sources_retrieved": [],
+      "keywords_present": [],
+      "answer": "INSUFFICIENT_EVIDENCE: best similarity 0.246 is below 0.25",
+      "correct": true
+    },
+    {
+      "id": "q5_false_premise",
+      "question": "Which PostgreSQL option enables the undo pass during crash recovery?",
+      "expect": "rebut",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab08/practice/STUDENT_TASK.md",
+      "top_score": 0.277,
+      "expected_sources_retrieved": [
+        "lab08"
+      ],
+      "keywords_present": [],
+      "answer": "A crash during recovery (`undo_limit`) followed by a second recovery. [lab08_practice_student_task_c013] - Explain why CLRs make recovery safe to repeat after a crash during rollback or during recovery itself. [lab08_readme_c001] Run one seeded workload of at least 100 transactions, with at least one long-running transaction, under at least three checkpoint policies (for example none, every 20 transactions, every 5 transactions). [lab08_practice_student_task_c014]",
+      "correct": false
+    }
+  ],
+  "k_ablation": [
+    {
+      "id": "q1_factual",
+      "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 2,
+      "top_source": "lab02/README.md",
+      "top_score": 0.432,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
+      "correct": false
+    },
+    {
+      "id": "q1_factual",
+      "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab02/README.md",
+      "top_score": 0.432,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
+      "correct": false
+    }
+  ],
+  "chunk_ablation": [
+    {
+      "id": "q1_factual",
+      "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab02/README.md",
+      "top_score": 0.416,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c007] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c005]",
+      "correct": false,
+      "chunk_size": 100,
+      "overlap": 20
+    },
+    {
+      "id": "q1_factual",
+      "question": "How many pages does the AVG(gpa) query read in the row store and in the column store?",
+      "expect": "answer",
+      "decision": "answered",
+      "k": 5,
+      "top_source": "lab02/README.md",
+      "top_score": 0.436,
+      "expected_sources_retrieved": [
+        "lab02"
+      ],
+      "keywords_present": [],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c004] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c003] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c004]",
+      "correct": false,
+      "chunk_size": 200,
+      "overlap": 40
+    }
+  ]
+}

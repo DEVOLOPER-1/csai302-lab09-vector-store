@@ -1,0 +1,36 @@
+{
+  "config": {
+    "vectors": 2000,
+    "dim": 64,
+    "queries": 20,
+    "k": 10,
+    "ef_values": [
+      10,
+      50
+    ],
+    "seed": 42
+  },
+  "rows": [
+    {
+      "method": "exact",
+      "ef": null,
+      "recall": 1.0,
+      "distances_per_query": 2000,
+      "ms_per_query": 0.17048695008270442
+    },
+    {
+      "method": "hnsw",
+      "ef": 10,
+      "recall": 0.6799999999999999,
+      "distances_per_query": 372.5,
+      "ms_per_query": 0.34053114941343665
+    },
+    {
+      "method": "hnsw",
+      "ef": 50,
+      "recall": 0.975,
+      "distances_per_query": 1012.45,
+      "ms_per_query": 0.9774605496204458
+    }
+  ]
+}
