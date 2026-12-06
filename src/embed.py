@@ -60,5 +60,6 @@ class HashingEmbedder:
         return vector / norm if norm else vector
 
     def embed_many(self, texts) -> np.ndarray:
-        return np.stack([self.embed(t) for t in texts]) if len(texts) else np.zeros((0, self.dim),
-                                                                                   dtype=np.float32)
+        if not texts:
+            return np.zeros((0, self.dim), dtype=np.float32)
+        return np.stack([self.embed(text) for text in texts])

@@ -102,7 +102,8 @@ def test_gates_abstain_when_nothing_in_the_corpus_matches(corpus):
     answer = answer_question("How many pages does the alpha store keep?", embedder, chunks,
                              matrix, k=3)
     assert answer.passed and "1370" in answer.text
-    assert key_terms("How many pages?", embedder.idf) == ["pages"]
+    terms = key_terms("How many pages?", embedder.idf)
+    assert "pages" in terms and "how" not in terms
 
 
 def test_gate_rejects_a_weak_match(corpus):

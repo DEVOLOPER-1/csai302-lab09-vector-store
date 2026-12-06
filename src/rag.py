@@ -9,6 +9,7 @@ which is the honest output when the corpus does not support the question.
 from __future__ import annotations
 
 import re
+from collections import namedtuple
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -24,10 +25,11 @@ STOPWORDS = {
     "what", "which", "when", "where", "why", "how", "does", "did", "can", "could", "should",
     "would", "there", "their", "them", "then", "than", "into", "about", "between", "both",
     "each", "more", "most", "some", "any", "all", "not", "but", "you", "your", "its", "has",
-    "have", "had", "use", "used", "using", "one", "two", "also", "only", "according", "which",
+    "have", "had", "use", "used", "using", "one", "two", "also", "only", "according",
 }
 
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+MIN_SENTENCE_WORDS = 4
 
 
 @dataclass(frozen=True)
@@ -97,18 +99,25 @@ def build_prompt(question: str, hits: list[Hit], max_words: int = 220) -> str:
 
 
 def _sentences(text: str) -> list[str]:
-    return [part.strip() for part in SENTENCE.split(text) if len(part.split()) >= 4]
+    return [part.strip() for part in SENTENCE.split(text)
+            if len(part.split()) >= MIN_SENTENCE_WORDS]
+
+
+Row = namedtuple("Row", "score sentence chunk_id")
+
+
+def _units(hits, embedder, query):
+    """(score, sentence, chunk_id) for every sentence of the given chunks."""
+    for hit in hits:
+        for sentence in _sentences(hit.chunk.text):
+            yield float(embedder.embed(sentence) @ query), sentence, hit.chunk.chunk_id
 
 
 def extract_answer(question: str, hits: list[Hit], embedder, limit: int = 3,
                    min_score: float = 0.20) -> str:
     """The offline generator: the retrieved sentences closest to the question, with citations."""
     query = embedder.embed(question)
-    ranked = []
-    for hit in hits:
-        for sentence in _sentences(hit.chunk.text):
-            ranked.append((float(embedder.embed(sentence) @ query), sentence, hit.chunk.chunk_id))
-    ranked.sort(key=lambda item: (-item[0], item[1]))
+    ranked = sorted(_units(hits, embedder, query), key=lambda item: (-item[0], item[1]))
 
     chosen: list[str] = []
     seen: set[str] = set()
@@ -122,23 +131,20 @@ def extract_answer(question: str, hits: list[Hit], embedder, limit: int = 3,
         seen.add(fingerprint)
         per_chunk[chunk_id] = per_chunk.get(chunk_id, 0) + 1
         chosen.append(f"{sentence} [{chunk_id}]")
-    row = _best_table_row(hits, embedder, query, min_score)
-    if row is not None and row[1] not in seen:
-        chosen.append(f"{row[1]} [{row[2]}]")
+    if hits:
+        row = _best_table_row(hits[0], embedder, query, min_score)
+        if row is not None and row.sentence.lower()[:60] not in seen:
+            chosen.append(f"{row.sentence} [{row.chunk_id}]")
     return " ".join(chosen).strip()
 
 
-def _best_table_row(hits, embedder, query, min_score: float):
-    """The numbers of a result usually sit in a table row, so the best row is quoted too."""
-    best = None
-    for hit in hits[:1]:
-        for sentence in _sentences(hit.chunk.text):
-            if not sentence.lstrip().startswith("|") or sentence.count("|") < 3:
-                continue
-            score = float(embedder.embed(sentence) @ query)
-            if score >= min_score and (best is None or score > best[0]):
-                best = (score, sentence, hit.chunk.chunk_id)
-    return best
+def _best_table_row(hit, embedder, query, min_score: float) -> Row | None:
+    """Result numbers sit in table rows, so the best row of the top chunk is quoted too."""
+    rows = [Row(score, sentence, chunk_id)
+            for score, sentence, chunk_id in _units([hit], embedder, query)
+            if sentence.lstrip().startswith("|") and sentence.count("|") >= 3
+            and score >= min_score]
+    return max(rows, key=lambda row: row.score, default=None)
 
 
 def validate_citations(text: str, hits: list[Hit]) -> tuple[str, list[str]]:

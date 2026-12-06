@@ -32,6 +32,7 @@
     "question": "Which PostgreSQL option enables the undo pass during crash recovery?",
     "expected_sources": ["lab08"],
     "expected_keywords": [],
+    "must_contain": "no undo",
     "expect": "rebut"
   }
 ]

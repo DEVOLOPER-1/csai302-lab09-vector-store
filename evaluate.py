@@ -23,8 +23,9 @@ def judge(entry: dict, answer, k: int) -> dict:
         correct = answer.passed and bool(retrieved) and len(keywords) == len(entry["expected_keywords"])
     elif entry["expect"] == "abstain":
         correct = not answer.passed
-    else:                                       # a false premise the corpus rebuts
-        correct = (not answer.passed) or ("no undo" in text)
+    else:                                       # a false premise the corpus should rebut
+        marker = entry.get("must_contain")
+        correct = (not answer.passed) or (marker is not None and marker in text)
 
     return {
         "id": entry["id"],

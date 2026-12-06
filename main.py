@@ -4,29 +4,39 @@ from __future__ import annotations
 
 import argparse
 import time
+from typing import NamedTuple
 
-from src.chunking import chunk_corpus
+import numpy as np
+
+from src.chunking import Chunk, chunk_corpus
 from src.embed import HashingEmbedder
 from src.index import HNSWIndex
 from src.rag import answer_question
 
 
+class Pipeline(NamedTuple):
+    chunks: list[Chunk]
+    embedder: HashingEmbedder
+    matrix: np.ndarray
+    index: HNSWIndex | None
+
+
 def build_pipeline(docs_dir: str = "data/labs", dim: int = 512, chunk_size: int = 150,
-                   overlap: int = 30, method: str = "hnsw", seed: int = 42):
+                   overlap: int = 30, method: str = "hnsw", seed: int = 42) -> Pipeline:
     chunks = chunk_corpus(docs_dir, chunk_size, overlap)
     embedder = HashingEmbedder(dim).fit(chunk.text for chunk in chunks)
     matrix = embedder.embed_many([chunk.text for chunk in chunks])
     index = None
     if method == "hnsw":
         index = HNSWIndex(m=16, ef_construction=100, seed=seed).build(matrix)
-    return chunks, embedder, matrix, index
+    return Pipeline(chunks, embedder, matrix, index)
 
 
 def ask(question: str, pipeline, k: int = 5, method: str = "hnsw", ef: int = 50,
         min_score: float = 0.25, min_overlap: int = 1):
-    chunks, embedder, matrix, index = pipeline
-    return answer_question(question, embedder, chunks, matrix, k=k, method=method, index=index,
-                           ef=ef, min_score=min_score, min_overlap=min_overlap)
+    return answer_question(question, pipeline.embedder, pipeline.chunks, pipeline.matrix, k=k,
+                           method=method, index=pipeline.index, ef=ef, min_score=min_score,
+                           min_overlap=min_overlap)
 
 
 def show(answer, diagnostic: bool = False) -> None:
@@ -60,7 +70,8 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     started = time.perf_counter()
     pipeline = build_pipeline(args.docs_dir, method=args.method)
-    print(f"[index] {len(pipeline[0])} chunks, dim {pipeline[1].dim}, method {args.method}, "
+    print(f"[index] {len(pipeline.chunks)} chunks, dim {pipeline.embedder.dim}, "
+          f"method {args.method}, "
           f"built in {time.perf_counter() - started:.2f}s")
 
     if args.question:
