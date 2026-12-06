@@ -63,6 +63,7 @@ Practice 9 measurements
      n4, n3 down; v2 accepted on ['n2']
      n2 down too, n4 recovered with the old copy:
        search(new vector): complete=True score=-1.00 (1.00 would be v2), get -> 'v1'
+     recover(n3) repaired 0 copies
      recover(n2) repaired 2 copies
        now: complete=True score=1.00, get -> 'v2'
 

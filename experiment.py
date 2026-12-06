@@ -197,7 +197,7 @@ def case_stale_read() -> None:
     print("   Case 6: write quorum 1, replication 3, and a stale but 'complete' search")
     store = ShardedVectorStore(NODES5, 4, replication=3, write_quorum=1, vnodes=16)
     old = np.array([1.0, 0.0, 0.0, 0.0])
-    new = -old
+    new = -old              # opposite direction, so the new vector scores 1.00 only on v2
     store.upsert("d", old, "v1")
     first, second, third = store.placement("d")
     store.fail(first)
@@ -210,7 +210,7 @@ def case_stale_read() -> None:
     print(f"     {third} down too, {first} recovered with the old copy:")
     print(f"       search(new vector): complete={answer['complete']} "
           f"score={answer['results'][0][1]:.2f} (1.00 would be v2), get -> {store.get('d')!r}")
-    store.recover(second)
+    print(f"     recover({second}) repaired {store.recover(second)} copies")
     print(f"     recover({third}) repaired {store.recover(third)} copies")
     answer = store.search(new, 1)
     print(f"       now: complete={answer['complete']} score={answer['results'][0][1]:.2f}, "
