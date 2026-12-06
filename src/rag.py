@@ -122,7 +122,23 @@ def extract_answer(question: str, hits: list[Hit], embedder, limit: int = 3,
         seen.add(fingerprint)
         per_chunk[chunk_id] = per_chunk.get(chunk_id, 0) + 1
         chosen.append(f"{sentence} [{chunk_id}]")
+    row = _best_table_row(hits, embedder, query, min_score)
+    if row is not None and row[1] not in seen:
+        chosen.append(f"{row[1]} [{row[2]}]")
     return " ".join(chosen).strip()
+
+
+def _best_table_row(hits, embedder, query, min_score: float):
+    """The numbers of a result usually sit in a table row, so the best row is quoted too."""
+    best = None
+    for hit in hits[:1]:
+        for sentence in _sentences(hit.chunk.text):
+            if not sentence.lstrip().startswith("|") or sentence.count("|") < 3:
+                continue
+            score = float(embedder.embed(sentence) @ query)
+            if score >= min_score and (best is None or score > best[0]):
+                best = (score, sentence, hit.chunk.chunk_id)
+    return best
 
 
 def validate_citations(text: str, hits: list[Hit]) -> tuple[str, list[str]]:

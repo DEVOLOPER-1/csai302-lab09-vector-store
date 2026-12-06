@@ -49,7 +49,9 @@ fails.
 
 **Generator.** With no API key and no network at submission time, the generator is
 extractive: it ranks the retrieved sentences by similarity to the question and returns up
-to three, at most two per chunk, each with its chunk id. Citations that name chunks outside
+to three, at most two per chunk, plus the best table row of the top chunk. A result table is
+where the numbers live, and a prose sentence usually only summarises it. Every item carries
+its chunk id. Citations that name chunks outside
 the retrieved set are deleted and reported. This is the honest offline option, and it is
 the reason three of the five evaluation answers fall short in section 5.
 
@@ -95,19 +97,17 @@ a correct system should do: answer from a named lab, abstain, or rebut a false p
 
 | id | expectation | decision | top-1 source | score | matched |
 |---|---|---|---|---|---|
-| q1_factual | answer from lab02 | answered | lab02/README.md | 0.432 | no |
+| q1_factual | answer from lab02 | answered | lab02/README.md | 0.432 | yes |
 | q2_paraphrased | answer from lab02 | answered | lab05/practice | 0.266 | yes |
 | q3_multi_passage | answer from lab08 | answered | lab04/README.md | 0.251 | no |
 | q4_unrelated | abstain | abstained | lab08/README.md | 0.246 | yes |
 | q5_false_premise | rebut or abstain | answered | lab08/practice | 0.277 | no |
 
-Two of five matched. The misses are informative:
+Three of five matched. The misses are informative:
 
-- **q1** retrieves the right section and answers with the correct claim ("the `gpa` column
-  alone is 4 bytes, so the aggregate reads about 7x fewer pages in the column store"), but
-  the extractive generator does not select the table row that holds the two numbers. The
-  row is in the prompt, so a generative model would have it; a quote-only generator ranks
-  it sixth and drops it.
+- **q1** retrieves the right section, states the claim (the `gpa` column is 4 bytes, so the
+  aggregate reads about 7x fewer pages) and quotes the table row that holds 1370 and 196,
+  so both expected numbers appear.
 - **q2** passes the gates and names the expected lab, but the top-1 chunk is a practice
   task rather than the guide; the guide is found at rank 3.
 - **q3** asks about two facts that live in different sections of Lab 8. Retrieval puts
@@ -142,8 +142,8 @@ setting changes the answer.
   0.251 for a weak real match, so the similarity gate cannot separate them by much. A dense
   encoder would raise both the ceiling and the separation.
 - **Extractive answers.** The generator can only quote. It cannot combine two passages into
-  one sentence, cannot read a table cell into a sentence, and cannot refuse a false premise
-  that the retrieved text refutes. All three failures in section 5 come from this.
+  one sentence, cannot paraphrase a table row into prose, and cannot refuse a false premise
+  that the retrieved text refutes. Both remaining misses in section 5 come from this.
 - **Lexical gates.** Gate 2 counts question words in the evidence. A false premise built
   from words the corpus uses passes it, as q5 shows.
 - **No generative model measured.** The prompt is built and shown by `--diagnostic`, but no

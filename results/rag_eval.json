@@ -11,9 +11,12 @@
       "expected_sources_retrieved": [
         "lab02"
       ],
-      "keywords_present": [],
-      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
-      "correct": false
+      "keywords_present": [
+        "1370",
+        "196"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006] | Query | Row (NSM) | Column (DSM) | |---|---|---| | `AVG(gpa)` page reads | 1370 | **196** | | 1000 random full-row lookups, page reads | **946** | 2757 | | Total pages | 1370 | 1373 (id 196, name 981, gpa 196) | - A row is 28 bytes \u2192 146 rows per page. [lab02_readme_c006]",
+      "correct": true
     },
     {
       "id": "q2_paraphrased",
@@ -88,9 +91,12 @@
       "expected_sources_retrieved": [
         "lab02"
       ],
-      "keywords_present": [],
-      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
-      "correct": false
+      "keywords_present": [
+        "1370",
+        "196"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006] | Query | Row (NSM) | Column (DSM) | |---|---|---| | `AVG(gpa)` page reads | 1370 | **196** | | 1000 random full-row lookups, page reads | **946** | 2757 | | Total pages | 1370 | 1373 (id 196, name 981, gpa 196) | - A row is 28 bytes \u2192 146 rows per page. [lab02_readme_c006]",
+      "correct": true
     },
     {
       "id": "q1_factual",
@@ -103,9 +109,12 @@
       "expected_sources_retrieved": [
         "lab02"
       ],
-      "keywords_present": [],
-      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006]",
-      "correct": false
+      "keywords_present": [
+        "1370",
+        "196"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c004] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c006] | Query | Row (NSM) | Column (DSM) | |---|---|---| | `AVG(gpa)` page reads | 1370 | **196** | | 1000 random full-row lookups, page reads | **946** | 2757 | | Total pages | 1370 | 1373 (id 196, name 981, gpa 196) | - A row is 28 bytes \u2192 146 rows per page. [lab02_readme_c006]",
+      "correct": true
     }
   ],
   "chunk_ablation": [
@@ -120,9 +129,12 @@
       "expected_sources_retrieved": [
         "lab02"
       ],
-      "keywords_present": [],
-      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c007] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c005]",
-      "correct": false,
+      "keywords_present": [
+        "1370",
+        "196"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c006] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c007] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c005] | Query | Row (NSM) | Column (DSM) | |---|---|---| | `AVG(gpa)` page reads | 1370 | **196** | | 1000 random full-row lookups, page reads | **946** | 2757 | | Total pages | 1370 | 1373 (id 196, name 981, gpa 196) | - A row is 28 bytes \u2192 146 rows per page. [lab02_readme_c006]",
+      "correct": true,
       "chunk_size": 100,
       "overlap": 20
     },
@@ -137,9 +149,12 @@
       "expected_sources_retrieved": [
         "lab02"
       ],
-      "keywords_present": [],
-      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c004] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c003] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c004]",
-      "correct": false,
+      "keywords_present": [
+        "1370",
+        "196"
+      ],
+      "answer": "The `gpa` column alone is 4 bytes \u2192 1023 values per page, so the aggregate reads ~7\u00d7 fewer pages in the column store (OLAP). [lab02_readme_c004] - `average_gpa_column(store, minimum)`: read only GPA values from `store.scan_column('gpa')`. [lab02_practice_student_task_c003] - A full-row lookup needs one page in the row store but one page **per column** in the column store (tuple reconstruction), ~3\u00d7 more reads (OLTP favours rows). [lab02_readme_c004] | Query | Row (NSM) | Column (DSM) | |---|---|---| | `AVG(gpa)` page reads | 1370 | **196** | | 1000 random full-row lookups, page reads | **946** | 2757 | | Total pages | 1370 | 1373 (id 196, name 981, gpa 196) | - A row is 28 bytes \u2192 146 rows per page. [lab02_readme_c004]",
+      "correct": true,
       "chunk_size": 200,
       "overlap": 40
     }

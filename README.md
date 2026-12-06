@@ -43,6 +43,6 @@ python3 -m pytest tests -q
 On 2,000 synthetic 64-dimensional vectors and 20 queries, HNSW at `ef=10` reaches
 recall@10 = 0.680 using 372 similarity computations per query instead of 2,000, and
 `ef=50` reaches 0.975 using 1,012. On the course questions, an extractive generator that
-can only quote sentences matches the expected outcome on 2 of 5 cases; retrieval and the
+can only quote sentences matches the expected outcome on 3 of 5 cases; retrieval and the
 gates behave as intended on the abstention cases. `REPORT.md` gives both tables, the
 ablations, and the reason behind each miss.
